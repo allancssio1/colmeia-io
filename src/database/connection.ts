@@ -1,0 +1,33 @@
+import { Pool } from 'pg'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { env } from '../env'
+import {
+  customers,
+  boletoCharges,
+  chargeStatusEnum,
+  charges,
+  chargesRelations,
+  creditCardCharges,
+  customersRelations,
+  paymentMethodEnum,
+  pixCharges,
+} from './schema'
+
+export const pool = new Pool({
+  connectionString: env.DATABASE_URL,
+})
+
+export const db = drizzle(pool, {
+  schema: {
+    customers,
+    boletoCharges,
+    chargeStatusEnum,
+    charges,
+    chargesRelations,
+    creditCardCharges,
+    customersRelations,
+    paymentMethodEnum,
+    pixCharges,
+  },
+  casing: 'snake_case',
+})

@@ -1,0 +1,473 @@
+### ============================================
+### NOTAS IMPORTANTES
+### ============================================
+
+# 1. Substitua os UUIDs de exemplo pelos IDs reais retornados nas requisições
+# 2. A Idempotency-Key deve ser única para cada cobrança
+# 3. Status válidos: PENDING, PAID, FAILED, EXPIRED
+# 4. Métodos de pagamento: PIX, CREDIT_CARD, BOLETO
+# 5. Transições válidas: PENDING -> (PAID, FAILED, EXPIRED)
+# 6. Uma vez PAID, FAILED ou EXPIRED, não pode mais mudar o status
+
+
+
+@baseUrl = http://localhost:3333
+@contentType = application/json
+@client_id = {{listar_clientes.response.body.$[0].id}}
+@charge_id = {{listar_cobrancas.response.body.$[0].id}}
+
+### ============================================
+### HEALTH CHECK
+### ============================================
+
+# @name health_check
+GET {{baseUrl}}/health
+
+### ============================================
+### FLUXO COMPLETO DE TESTE
+### ============================================
+
+# @name fluxo_passo1_criar_cliente
+POST {{baseUrl}}/customers
+Content-Type: {{contentType}}
+
+{
+  "name": "Cliente Teste Completo",
+  "email": "teste.completo@example.com",
+  "document": "11122233344",
+  "phone": "+5511912345678"
+}
+
+###
+# @name fluxo_passo2_criar_cobranca
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: fluxo-completo-001
+
+{
+  "customerId": "COLE_O_ID_AQUI",
+  "amount": 99.90,
+  "currency": "BRL",
+  "paymentMethod": "PIX",
+  "pixData": {
+    "expiresInMinutes": 30
+  }
+}
+
+###
+# @name fluxo_passo3_consultar_cobranca
+GET {{baseUrl}}/charges/COLE_O_ID_DA_COBRANCA_AQUI
+
+###
+# @name fluxo_passo4_marcar_paga
+PATCH {{baseUrl}}/charges/COLE_O_ID_DA_COBRANCA_AQUI/status
+Content-Type: {{contentType}}
+
+{
+  "status": "PAID"
+}
+
+###
+# @name fluxo_passo5_verificar_status
+GET {{baseUrl}}/charges/COLE_O_ID_DA_COBRANCA_AQUI
+
+###
+# @name fluxo_passo6_listar_cobrancas_cliente
+GET {{baseUrl}}/charges?customerId=COLE_O_ID_DO_CLIENTE_AQUI
+
+
+### ============================================
+### CUSTOMERS (Clientes)
+### ============================================
+
+# @name criar_cliente
+POST {{baseUrl}}/customers
+Content-Type: {{contentType}}
+
+{
+  "name": "João Silva",
+  "email": "joao.silva@example.com",
+  "document": "12345678901",
+  "phone": "+5511999999999",
+  "address": "rua 1, 50",
+  "city": "São Paulo",
+  "state": "SP",
+  "zip": "10000-000"
+}
+
+###
+# @name criar_outro_cliente
+POST {{baseUrl}}/customers
+Content-Type: {{contentType}}
+
+{
+  "name": "Maria Santos",
+  "email": "maria.santos@example.com",
+  "document": "98765432100",
+  "phone": "+5511988888888",
+  "address": "rua 2, 50",
+  "city": "Rio de Janeiro",
+  "state": "RJ",
+  "zip": "20000-000"
+}
+
+###
+# @name criar_cliente_cnpj
+POST {{baseUrl}}/customers
+Content-Type: {{contentType}}
+
+{
+  "name": "Empresa XYZ LTDA",
+  "email": "contato@empresaxyz.com.br",
+  "document": "12345678000190",
+  "phone": "+5511977777777",
+  "address": "rua 3, 50",
+  "city": "Belo Horizonte",
+  "state": "MG",
+  "zip": "30000-000"
+}
+
+###
+# @name listar_clientes
+GET {{baseUrl}}/customers
+
+###
+# @name buscar_cliente_por_id
+GET {{baseUrl}}/customers/{{client_id}}
+
+###
+# @name atualizar_cliente
+PATCH {{baseUrl}}/customers/{{client_id}}
+Content-Type: {{contentType}}
+
+{
+  "name": "João Silva Santos",
+  "phone": "+5511966666666"
+}
+
+###
+# @name atualizar_email_cliente
+PATCH {{baseUrl}}/customers/{{client_id}}
+Content-Type: {{contentType}}
+
+{
+  "email": "joao.novo@example.com"
+}
+
+###
+# @name deletar_cliente
+DELETE {{baseUrl}}/customers/{{client_id}}
+
+### ============================================
+### TESTES DE ERRO - CUSTOMERS
+### ============================================
+
+# @name erro_email_duplicado
+POST {{baseUrl}}/customers
+Content-Type: {{contentType}}
+
+{
+  "name": "Teste Duplicado",
+  "email": "joao.silva@example.com",
+  "document": "11111111111",
+  "phone": "+5511955555555"
+}
+
+###
+# @name erro_documento_duplicado
+POST {{baseUrl}}/customers
+Content-Type: {{contentType}}
+
+{
+  "name": "Teste Duplicado 2",
+  "email": "outro@example.com",
+  "document": "12345678901",
+  "phone": "+5511944444444"
+}
+
+###
+# @name erro_email_invalido
+POST {{baseUrl}}/customers
+Content-Type: {{contentType}}
+
+{
+  "name": "Teste Erro",
+  "email": "email-invalido",
+  "document": "12345678901",
+  "phone": "+5511933333333"
+}
+
+###
+# @name erro_documento_invalido
+POST {{baseUrl}}/customers
+Content-Type: {{contentType}}
+
+{
+  "name": "Teste Erro",
+  "email": "teste@example.com",
+  "document": "123",
+  "phone": "+5511933333333"
+}
+
+###
+# @name erro_telefone_invalido
+POST {{baseUrl}}/customers
+Content-Type: {{contentType}}
+
+{
+  "name": "Teste Erro",
+  "email": "teste@example.com",
+  "document": "12345678901",
+  "phone": "11999999999"
+}
+
+###
+# @name erro_cliente_nao_encontrado
+GET {{baseUrl}}/customers/00000000-0000-0000-0000-000000000000
+
+### ============================================
+### CHARGES (Cobranças)
+### ============================================
+
+# @name criar_cobranca_pix
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: pix-charge-001
+
+{
+  "customerId": "91fe2791-4ea2-4275-8212-9a350e73f448",
+  "amount": 100.50,
+  "currency": "BRL",
+  "paymentMethod": "PIX"
+}
+
+###
+# @name criar_cobranca_pix_customizada
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: pix-charge-002
+
+{
+  "customerId": "91fe2791-4ea2-4275-8212-9a350e73f448",
+  "amount": 250.00,
+  "currency": "BRL",
+  "paymentMethod": "PIX",
+  "pixData": {
+    "expiresInMinutes": 60
+  }
+}
+
+###
+# @name criar_cobranca_cartao_avista
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: card-charge-001
+
+{
+  "customerId": "91fe2791-4ea2-4275-8212-9a350e73f448",
+  "amount": 500.00,
+  "currency": "BRL",
+  "paymentMethod": "CREDIT_CARD",
+  "creditCardData": {
+    "installments": 1,
+    "cardBrand": "Visa",
+    "lastFourDigits": "1234"
+  }
+}
+
+###
+# @name criar_cobranca_cartao_parcelado
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: card-charge-002
+
+{
+  "customerId": "91fe2791-4ea2-4275-8212-9a350e73f448",
+  "amount": 1200.00,
+  "currency": "BRL",
+  "paymentMethod": "CREDIT_CARD",
+  "creditCardData": {
+    "installments": 12,
+    "cardBrand": "Mastercard",
+    "lastFourDigits": "5678"
+  }
+}
+
+###
+# @name criar_cobranca_boleto
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: boleto-charge-001
+
+{
+  "customerId": "91fe2791-4ea2-4275-8212-9a350e73f448",
+  "amount": 350.00,
+  "currency": "BRL",
+  "paymentMethod": "BOLETO",
+  "boletoData": {
+    "dueDate": "2025-11-30"
+  }
+}
+
+###
+# @name listar_cobrancas
+GET {{baseUrl}}/charges
+
+###
+# @name listar_cobrancas_por_cliente
+GET {{baseUrl}}/charges?customerId={{client_id}}
+
+###
+# @name listar_cobrancas_pendentes
+GET {{baseUrl}}/charges?status=PENDING
+
+###
+# @name listar_cobrancas_pagas
+GET {{baseUrl}}/charges?status=PAID
+
+###
+# @name listar_cobrancas_pix
+GET {{baseUrl}}/charges?paymentMethod=PIX
+
+###
+# @name listar_cobrancas_paginacao
+GET {{baseUrl}}/charges?page=1&limit=10
+
+###
+# @name listar_cobrancas_multiplos_filtros
+GET {{baseUrl}}/charges?customerId={{client_id}}&status=PENDING&paymentMethod=PIX&page=1&limit=5
+
+###
+# @name buscar_cobranca_por_id
+GET {{baseUrl}}/charges/{{charge_id}}
+
+###
+# @name atualizar_status_paid
+PATCH {{baseUrl}}/charges/{{charge_id}}/status
+Content-Type: {{contentType}}
+
+{
+  "status": "PAID"
+}
+
+###
+# @name atualizar_status_failed
+PATCH {{baseUrl}}/charges/{{charge_id}}/status
+Content-Type: {{contentType}}
+
+{
+  "status": "FAILED"
+}
+
+###
+# @name atualizar_status_expired
+PATCH {{baseUrl}}/charges/789e4567-e89b-12d3-a456-426614174000/status
+Content-Type: {{contentType}}
+
+{
+  "status": "EXPIRED"
+}
+
+### ============================================
+### TESTES DE ERRO - CHARGES
+### ============================================
+
+###
+# @name erro_cliente_nao_existe
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: error-charge-001
+
+{
+  "customerId": "00000000-0000-0000-0000-000000000000",
+  "amount": 100.00,
+  "currency": "BRL",
+  "paymentMethod": "PIX"
+}
+
+###
+# @name erro_cobranca_duplicada
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: pix-charge-001
+
+{
+  "customerId": "123e4567-e89b-12d3-a456-426614174000",
+  "amount": 100.50,
+  "currency": "BRL",
+  "paymentMethod": "PIX"
+}
+
+###
+# @name erro_valor_invalido
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: error-charge-002
+
+{
+  "customerId": "123e4567-e89b-12d3-a456-426614174000",
+  "amount": -50.00,
+  "currency": "BRL",
+  "paymentMethod": "PIX"
+}
+
+###
+# @name erro_cartao_sem_dados
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: error-charge-003
+
+{
+  "customerId": "123e4567-e89b-12d3-a456-426614174000",
+  "amount": 100.00,
+  "currency": "BRL",
+  "paymentMethod": "CREDIT_CARD"
+}
+
+###
+# @name erro_parcelas_invalidas
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: error-charge-004
+
+{
+  "customerId": "123e4567-e89b-12d3-a456-426614174000",
+  "amount": 100.00,
+  "currency": "BRL",
+  "paymentMethod": "CREDIT_CARD",
+  "creditCardData": {
+    "installments": 15,
+    "cardBrand": "Visa",
+    "lastFourDigits": "1234"
+  }
+}
+
+###
+# @name erro_data_vencimento_passada
+POST {{baseUrl}}/charges
+Content-Type: {{contentType}}
+Idempotency-Key: error-charge-005
+
+{
+  "customerId": "123e4567-e89b-12d3-a456-426614174000",
+  "amount": 100.00,
+  "currency": "BRL",
+  "paymentMethod": "BOLETO",
+  "boletoData": {
+    "dueDate": "2020-01-01"
+  }
+}
+
+###
+# @name erro_cobranca_nao_encontrada
+GET {{baseUrl}}/charges/00000000-0000-0000-0000-000000000000
+
+###
+# @name erro_transicao_status_invalida
+PATCH {{baseUrl}}/charges/{{charge_id}}/status
+Content-Type: {{contentType}}
+
+{
+  "status": "PENDING"
+}
+
